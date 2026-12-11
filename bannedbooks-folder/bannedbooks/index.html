@@ -294,6 +294,48 @@ body {
 .clear-btn:hover { background: #f0f0f0; }
 .clear-btn.visible { display: flex; }
 
+
+/* === COVER SCAN === */
+.scan-btn {
+  background: var(--navy); color: var(--gold); border: none; cursor: pointer;
+  width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; margin-right: 0.15rem; transition: transform 0.15s, background 0.15s;
+}
+.scan-btn:hover { background: var(--navy-light); }
+.scan-btn:active { transform: scale(0.94); }
+.scan-panel {
+  display: none; margin-top: 0.75rem; background: var(--white); border-radius: 14px;
+  box-shadow: var(--shadow-lg); padding: 1rem 1.1rem; border-left: 4px solid var(--gold);
+}
+.scan-panel.open { display: block; }
+.scan-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.scan-title { font-weight: 700; color: var(--navy); font-size: 0.98rem; }
+.scan-close { background: none; border: none; cursor: pointer; color: var(--text-light); padding: 0.3rem; border-radius: 8px; display: flex; }
+.scan-close:hover { background: #f0f0f0; }
+.scan-body { margin-top: 0.6rem; font-size: 0.92rem; color: var(--text-light); line-height: 1.5; }
+.scan-progress { height: 6px; background: var(--gold-pale); border-radius: 99px; overflow: hidden; margin-top: 0.7rem; }
+.scan-progress div { height: 100%; width: 0; background: var(--gold); transition: width 0.3s; }
+.scan-preview { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; flex-shrink: 0; box-shadow: var(--shadow); }
+.scan-row { display: flex; gap: 0.85rem; align-items: flex-start; }
+.scan-matches { list-style: none; margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.scan-match {
+  width: 100%; text-align: left; background: var(--cream); border: 1px solid #e8e4dc; border-radius: 10px;
+  padding: 0.65rem 0.85rem; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: border-color 0.15s, background 0.15s;
+}
+.scan-match:hover, .scan-match:focus { border-color: var(--gold); background: var(--gold-pale); outline: none; }
+.scan-match strong { display: block; color: var(--navy); font-family: 'Libre Baskerville', serif; font-size: 0.98rem; }
+.scan-match span { font-size: 0.85rem; color: var(--text-light); }
+.scan-actions { margin-top: 0.75rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.scan-again {
+  background: var(--navy); color: var(--white); border: none; border-radius: 99px; padding: 0.55rem 1.05rem;
+  font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 0.88rem; cursor: pointer;
+}
+.scan-again:hover { color: var(--gold); }
+.scan-note { margin-top: 0.6rem; font-size: 0.88rem; color: var(--text-light); line-height: 1.5; }
+.scan-link { background: none; border: none; padding: 0; font: inherit; font-weight: 700; color: var(--navy); text-decoration: underline; cursor: pointer; }
+.scan-link:hover { color: var(--gold); }
+.scan-read { margin-top: 0.5rem; font-size: 0.8rem; color: #999; font-style: italic; word-break: break-word; }
+
 /* === MISSION === */
 .mission-section {
   max-width: 780px;
@@ -556,10 +598,15 @@ mark {
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
     </div>
     <input type="text" id="searchInput" placeholder="Search by title or author..." autocomplete="off" autofocus>
+    <button class="scan-btn" id="scanBtn" aria-label="Scan a book (cover or barcode)" title="Scan a book (cover or barcode)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+    </button>
+    <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
     <button class="clear-btn" id="clearBtn" aria-label="Clear search">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
   </div>
+  <div class="scan-panel" id="scanPanel" aria-live="polite"></div>
   <div class="surprise-row">
     <button class="surprise-btn" id="surpriseBtn">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/></svg>
@@ -852,6 +899,474 @@ function cycleDyk() {
 
 renderDyk();
 setInterval(cycleDyk, 7000);
+
+
+// === BOOK SCAN ===
+// One photo, two ways to identify the book:
+//   1. Barcode (back cover): ISBN -> look up the exact title online -> check the list.
+//   2. Cover text: read the words with OCR (as taken or upside down, whichever
+//      reads better), then match titles and, failing that, author names.
+const SCAN_STOP = new Set(['the','a','an','of','and','or','to','in','on','for','with','at','by','from','is','my','me','i','you','it','be','as','no','not','so','up','we','our','your','its','this','that','what','all','new','book','novel','edition','author','bestselling','bestseller','york','times','national','award','winner','international','series']);
+function scanNorm(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function scanFold(w) {
+  if (/^\d+$/.test(w)) return w;
+  return w.replace(/[i1|]/g, 'l').replace(/0/g, 'o').replace(/rn/g, 'm').replace(/vv/g, 'w');
+}
+function scanLev(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+      if (cur[j] < rowMin) rowMin = cur[j];
+    }
+    if (rowMin > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// "Shan, Darren" -> {last:'shan', first:'darren', display:'Darren Shan'}
+function scanSplitAuthor(a) {
+  const parts = String(a || '').split(',');
+  const last = scanNorm(parts[0]);
+  const first = scanNorm(parts.slice(1).join(' ')).split(' ').filter(w => w.length > 1)[0] || '';
+  const display = parts.length > 1 ? (parts.slice(1).join(',').trim() + ' ' + parts[0].trim()) : String(a || '').trim();
+  return { last, first, display };
+}
+// Title with brackets, series numbers and the leading article removed, for exact lookups
+function scanCoreTitle(t) {
+  let s = scanNorm(String(t || '').replace(/\([^)]*\)/g, ' ').replace(/#\s*\d+/g, ' '));
+  s = s.replace(/^(the|a|an) /, '');
+  return s;
+}
+let SCAN_INDEX = null, SCAN_AUTHORS = null, SCAN_TITLES = null;
+function buildScanIndex() {
+  SCAN_INDEX = [];
+  SCAN_AUTHORS = new Map();   // last name -> [{first, display, books[]}]
+  SCAN_TITLES = new Map();    // core title -> [books]
+  for (const book of BOOKS) {
+    const all = scanNorm(book.t).split(' ').filter(Boolean);
+    let words = all.filter(w => !SCAN_STOP.has(w) && (w.length > 1 || /\d/.test(w)));
+    if (!words.length) words = all;
+    words = words.map(scanFold);
+    const stops = all.filter(w => SCAN_STOP.has(w)).map(scanFold);
+    const au = scanSplitAuthor(book.a);
+    SCAN_INDEX.push({ book, words, stops, au });
+    const core = scanCoreTitle(book.t);
+    if (core) { if (!SCAN_TITLES.has(core)) SCAN_TITLES.set(core, []); SCAN_TITLES.get(core).push(book); }
+    if (au.last.length >= 3 && !/^(anonymous|various|unknown)/.test(au.last)) {
+      const key = scanFold(au.last.replace(/ /g, ''));
+      if (!SCAN_AUTHORS.has(key)) SCAN_AUTHORS.set(key, []);
+      const list = SCAN_AUTHORS.get(key);
+      let entry = list.find(e => e.first === au.first);
+      if (!entry) { entry = { first: au.first, display: au.display, books: [] }; list.push(entry); }
+      entry.books.push(book);
+    }
+  }
+}
+function scanTokens(text) {
+  const tokens = scanNorm(text).split(' ').filter(w => w.length > 1 || /\d/.test(w));
+  // also add joined neighbours (OCR often splits words: "Gat sby")
+  const extra = [];
+  for (let i = 0; i < tokens.length - 1; i++) if (tokens[i].length < 6 && tokens[i+1].length < 6) extra.push(tokens[i] + tokens[i+1]);
+  const list = [...new Set(tokens.concat(extra).map(scanFold))];
+  return { list, set: new Set(list) };
+}
+function scanWordSim(w, ocr) {
+  if (ocr.set.has(w)) return 1;
+  if (w.length < 4) return 0;
+  const max = w.length >= 8 ? 2 : 1;
+  let best = 0;
+  for (const o of ocr.list) {
+    if (Math.abs(o.length - w.length) > max) continue;
+    const d = scanLev(w, o, max);
+    if (d <= max) { const s = d === 1 ? 0.8 : 0.6; if (s > best) best = s; if (best === 0.8 && max === 1) break; }
+  }
+  return best;
+}
+// Which authors on the list appear in the text? Needs first + last name,
+// allowing for a misread letter or two.
+function scanFindAuthors(ocr) {
+  const found = [];
+  for (const o of ocr.list) {
+    if (o.length < 3) continue;
+    // candidate last names: exact, or close for longer names
+    const cands = [];
+    if (SCAN_AUTHORS.has(o)) cands.push(o);
+    if (o.length >= 5) for (const key of SCAN_AUTHORS.keys()) {
+      if (key !== o && Math.abs(key.length - o.length) <= 2 && key.slice(0, 3) === o.slice(0, 3) && scanLev(key, o, 2) <= 2) cands.push(key);
+    }
+    for (const key of cands) {
+      const exactLast = key === o;
+      for (const e of SCAN_AUTHORS.get(key)) {
+        if (!e.first) continue;
+        const f = scanFold(e.first);
+        const firstSim = scanWordSim(f, ocr);
+        // exact last name + (fuzzy) first name, or exact distinctive first name + near last name
+        const ok = (exactLast && firstSim >= 0.8 && (key.length >= 4 || firstSim === 1)) ||
+                   (!exactLast && firstSim === 1 && f.length >= 5);
+        if (ok && !found.includes(e)) found.push(e);
+      }
+    }
+  }
+  return found;
+}
+function matchCoverText(text, limit) {
+  if (!SCAN_INDEX) buildScanIndex();
+  const ocr = scanTokens(text);
+  if (!ocr.list.length) return { titles: [], authors: [] };
+  const authors = scanFindAuthors(ocr);
+  const authorBooks = new Set();
+  authors.forEach(e => e.books.forEach(b => authorBooks.add(b)));
+  const results = [];
+  for (const entry of SCAN_INDEX) {
+    const { words, stops } = entry;
+    const byAuthor = authorBooks.has(entry.book);
+    let total = 0, got = 0, matchedLen = 0, misses = 0, exactLen = 0, exactLong = 0, exactCount = 0;
+    for (const w of words) {
+      const weight = Math.min(w.length, 8);
+      total += weight;
+      const s = scanWordSim(w, ocr);
+      if (s) { got += weight * s; matchedLen += w.length; if (s === 1) { exactLen += w.length; exactCount++; if (w.length >= 5) exactLong++; } }
+      else { misses++; if (!byAuthor && misses > Math.ceil(words.length / 2)) break; }
+    }
+    if (!got) continue;
+    // without the author's name, insist on solid evidence: a long word read exactly,
+    // and most of the title found (stray letters on a cover can spell short words)
+    if (!byAuthor && (exactLen < 6 || (!exactLong && exactCount < 2))) continue;
+    // a one-word title like "Before" turns up in lots of other titles: needs the author too, or a long word
+    if (!byAuthor && words.length === 1 && (words[0].length < 7 || scanWordSim(words[0], ocr) < 1)) continue;
+    for (const w of stops) { total += 1; if (ocr.set.has(w)) { got += 1; matchedLen += 1; } }
+    const coverage = got / total;
+    // the author's name on the cover lets a partly-read title count
+    if (coverage < (byAuthor ? 0.3 : 0.6)) continue;
+    if (matchedLen < 4) continue;
+    const confidence = Math.min(1, matchedLen / 12);
+    const score = coverage * (0.6 + 0.4 * confidence) + (byAuthor ? 0.3 : 0);
+    results.push({ book: entry.book, score });
+  }
+  results.sort((a, b) => b.score - a.score);
+  let titles = [];
+  if (results.length && results[0].score >= 0.7) {
+    const floor = Math.max(0.7, results[0].score - 0.4);
+    titles = results.filter(r => r.score >= floor).slice(0, limit || 5).map(r => r.book);
+  }
+  // if we found an author, only that author's books count (unless a title was read nearly whole)
+  if (authors.length) {
+    titles = titles.filter(b => authorBooks.has(b) || results.find(r => r.book === b).score >= 0.95);
+  }
+  return { titles, authors };
+}
+// Match a title/author we got from the barcode lookup
+function matchLookedUp(info) {
+  if (!SCAN_INDEX) buildScanIndex();
+  const lasts = info.authors.map(a => scanNorm(a).split(' ').pop()).filter(Boolean);
+  const byAuthor = b => lasts.includes(scanSplitAuthor(b.a).last.split(' ').pop());
+  const pieces = [info.title, info.title + ' ' + (info.subtitle || ''), info.subtitle || '']
+    .concat(String(info.title).split(/[:(),]|#\s*\d+/))
+    .concat(String(info.subtitle || '').split(/[:(),]|#\s*\d+/));
+  const hits = [];
+  for (const p of pieces) {
+    const core = scanCoreTitle(p);
+    if (core.length < 3) continue;
+    for (const b of (SCAN_TITLES.get(core) || [])) if (!hits.includes(b)) hits.push(b);
+  }
+  // same title by the right author first; a same-title book by someone else only if nothing else
+  const strong = hits.filter(byAuthor);
+  if (strong.length) return { books: strong, sure: true };
+  const fuzzy = matchCoverText(info.title + ' ' + (info.subtitle || '') + ' ' + info.authors.join(' '), 5).titles.filter(byAuthor);
+  if (fuzzy.length) return { books: fuzzy, sure: false };
+  if (hits.length) return { books: hits, sure: false };
+  return { books: [], sure: true };
+}
+
+const scanBtn = document.getElementById('scanBtn');
+const scanFile = document.getElementById('scanFile');
+const scanPanel = document.getElementById('scanPanel');
+let scanWorkerPromise = null;
+let scanPreviewUrl = null;
+const scanScripts = {};
+const CLOSE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+function scanShow(title, bodyHtml) {
+  scanPanel.innerHTML = '<div class="scan-head"><span class="scan-title">' + title + '</span>' +
+    '<button class="scan-close" id="scanClose" aria-label="Close">' + CLOSE_SVG + '</button></div>' + bodyHtml;
+  scanPanel.classList.add('open');
+  document.getElementById('scanClose').addEventListener('click', scanReset);
+  const again = document.getElementById('scanAgain');
+  if (again) again.addEventListener('click', () => { scanFile.value = ''; scanFile.click(); });
+}
+function scanReset() {
+  scanPanel.classList.remove('open');
+  scanPanel.innerHTML = '';
+}
+function scanSetProgress(pct, label) {
+  const bar = document.getElementById('scanBar');
+  if (bar) bar.style.width = Math.round(pct) + '%';
+  const lab = document.getElementById('scanLabel');
+  if (lab && label) lab.textContent = label;
+}
+function scanLoadScript(url) {
+  if (!scanScripts[url]) scanScripts[url] = new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = url;
+    sc.onload = resolve;
+    sc.onerror = () => { delete scanScripts[url]; reject(new Error('load')); };
+    document.head.appendChild(sc);
+  });
+  return scanScripts[url];
+}
+function loadScanEngine() {
+  if (scanWorkerPromise) return scanWorkerPromise;
+  scanWorkerPromise = scanLoadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js')
+    .then(() => Tesseract.createWorker('eng', 1, {
+      logger: m => { if (m.status === 'recognizing text' && scanPassInfo) scanSetProgress(scanPassInfo.start + m.progress * scanPassInfo.span); }
+    }))
+    .catch(err => { scanWorkerPromise = null; throw err; });
+  return scanWorkerPromise;
+}
+let scanPassInfo = null;
+function scanLoadImage() {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = scanPreviewUrl;
+  });
+}
+// Draw the photo turned by `turns` quarter-turns, at most maxDim pixels on a side
+function scanCanvas(img, maxDim, turns) {
+  const k = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+  const side = turns % 2 === 1;
+  const c = document.createElement('canvas');
+  c.width = side ? h : w; c.height = side ? w : h;
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate(turns * Math.PI / 2);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  return c;
+}
+// Grey, with the contrast stretched so faded or shiny covers read better
+function scanGrey(c, stretch, invert) {
+  const ctx = c.getContext('2d');
+  const d = ctx.getImageData(0, 0, c.width, c.height);
+  const px = d.data, hist = new Uint32Array(256), n = px.length / 4;
+  for (let i = 0; i < px.length; i += 4) {
+    const g = Math.round(0.299 * px[i] + 0.587 * px[i+1] + 0.114 * px[i+2]);
+    px[i] = g; hist[g]++;
+  }
+  let lo = 0, hi = 255, acc = 0;
+  if (stretch) {
+    while (lo < 255 && (acc += hist[lo]) < n * 0.01) lo++;
+    acc = 0;
+    while (hi > 0 && (acc += hist[hi]) < n * 0.01) hi--;
+  }
+  const range = Math.max(1, hi - lo);
+  for (let i = 0; i < px.length; i += 4) {
+    let g = Math.max(0, Math.min(255, (px[i] - lo) * 255 / range));
+    if (invert) g = 255 - g;
+    px[i] = px[i+1] = px[i+2] = g;
+  }
+  ctx.putImageData(d, 0, 0);
+  return c;
+}
+function scanIsbn(code) {
+  code = String(code || '').replace(/\D/g, '');
+  return /^97[89]\d{10}$/.test(code) ? code : null;
+}
+async function scanBarcode(img) {
+  const canvas = scanCanvas(img, 2000, 0);
+  if ('BarcodeDetector' in window) {
+    try {
+      const det = new BarcodeDetector({ formats: ['ean_13'] });
+      for (const r of await det.detect(canvas)) { const isbn = scanIsbn(r.rawValue); if (isbn) return isbn; }
+    } catch (e) {}
+  }
+  try {
+    await scanLoadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    const reader = new ZXing.MultiFormatReader();
+    reader.setHints(hints);
+    // as taken, then turned sideways, then smaller (helps when the barcode is close up and blurry)
+    for (const c of [canvas, scanCanvas(img, 2000, 1), scanCanvas(img, 1000, 0)]) {
+      try {
+        const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)));
+        const isbn = scanIsbn(reader.decode(bmp).getText());
+        if (isbn) return isbn;
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return null;
+}
+async function scanLookupIsbn(isbn) {
+  const tidy = s => String(s || '').trim();
+  try {
+    const r = await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn);
+    const j = await r.json();
+    const v = j.items && j.items[0] && j.items[0].volumeInfo;
+    if (v && v.title) return { title: tidy(v.title), subtitle: tidy(v.subtitle), authors: v.authors || [] };
+  } catch (e) {}
+  try {
+    const r = await fetch('https://openlibrary.org/api/books?bibkeys=ISBN:' + isbn + '&format=json&jscmd=data');
+    const j = await r.json();
+    const v = j['ISBN:' + isbn];
+    if (v && v.title) return { title: tidy(v.title), subtitle: tidy(v.subtitle), authors: (v.authors || []).map(a => a.name) };
+  } catch (e) {}
+  return null;
+}
+function scanPick(query) {
+  searchInput.value = query;
+  scanReset();
+  doSearch();
+  document.querySelector('.results-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function scanBookList(books) {
+  return '<ul class="scan-matches">' + books.map((b, i) =>
+    '<li><button class="scan-match" data-i="' + i + '"><strong>' + escapeHtml(b.t) + '</strong><span>' + escapeHtml(b.a) + '</span></button></li>').join('') + '</ul>';
+}
+function scanWire(books, authorQuery) {
+  scanPanel.querySelectorAll('.scan-match').forEach(b => {
+    b.addEventListener('click', () => scanPick(books[+b.dataset.i].t));
+  });
+  const all = document.getElementById('scanAuthorAll');
+  if (all) all.addEventListener('click', () => scanPick(authorQuery));
+}
+function scanAuthorNote(entries) {
+  // "Darren Shan has 20 books on the list."
+  const e = entries[0];
+  const n = e.books.length;
+  return '<div class="scan-note">' + escapeHtml(e.display) + ' has ' + n + ' book' + (n === 1 ? '' : 's') + ' on the list.' +
+    ' <button class="scan-link" id="scanAuthorAll">See ' + (n === 1 ? 'it' : 'all ' + n) + '</button></div>';
+}
+const SCAN_AGAIN = '<div class="scan-actions"><button class="scan-again" id="scanAgain">Scan another</button></div>';
+
+async function runScan(file) {
+  if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
+  scanPreviewUrl = URL.createObjectURL(file);
+  const preview = '<img class="scan-preview" src="' + scanPreviewUrl + '" alt="">';
+  scanShow('Checking the book…', '<div class="scan-row scan-body">' + preview +
+    '<div style="flex:1"><span id="scanLabel">Looking for a barcode…</span>' +
+    '<div class="scan-progress"><div id="scanBar"></div></div></div></div>');
+  scanSetProgress(5);
+  let img;
+  try { img = await scanLoadImage(); } catch (e) {
+    scanShow('Something went wrong', '<div class="scan-body">We couldn’t open that photo. Try taking it again.</div>' + SCAN_AGAIN);
+    return;
+  }
+
+  // 1. Barcode
+  const isbn = await scanBarcode(img);
+  if (isbn) {
+    scanSetProgress(20, 'Found a barcode. Looking up the book…');
+    const info = await scanLookupIsbn(isbn);
+    if (info) {
+      const m = matchLookedUp(info);
+      const name = '<em>' + escapeHtml(info.title) + '</em>' + (info.authors.length ? ' by ' + escapeHtml(info.authors.join(', ')) : '');
+      if (m.books.length) {
+        scanShow(m.sure ? 'This book is on the list' : (m.books.length === 1 ? 'Is this the book?' : 'Is it one of these?'),
+          '<div class="scan-row scan-body">' + preview + '<div style="flex:1">The barcode is for ' + name + '. Tap to see it in the guide.' +
+          scanBookList(m.books) + '</div></div>' + SCAN_AGAIN);
+        scanWire(m.books);
+        return;
+      }
+      const authorEntries = scanAuthorsByName(info.authors);
+      scanShow('Not on the list', '<div class="scan-row scan-body">' + preview + '<div style="flex:1">The barcode is for ' + name +
+        '. That title isn’t in the banned book guide.</div></div>' +
+        (authorEntries.length ? scanAuthorNote(authorEntries) : '') + SCAN_AGAIN);
+      scanWire([], authorEntries.length ? authorEntries[0].display : '');
+      return;
+    }
+    // Barcode read but no lookup (offline or unknown ISBN): fall through to the cover text
+  }
+
+  // 2. Cover text
+  let worker;
+  try {
+    scanSetProgress(25, 'Reading the cover. This takes a few seconds (longer the very first time).');
+    worker = await loadScanEngine();
+  } catch (e) {
+    scanShow('Couldn’t start the scanner', '<div class="scan-body">The scanner needs an internet connection the first time it’s used. Check your connection and try again, or type the title in the search box.</div>' +
+      '<div class="scan-actions"><button class="scan-again" id="scanAgain">Try again</button></div>');
+    return;
+  }
+  try {
+    // How many clearly-read real words a pass found (tells right-side-up from upside-down)
+    const quality = d => (d.words || []).filter(w => w.confidence >= 75 && /^[A-Za-z]{3,}$/.test(w.text)).length;
+    const pass = async (turns, psm, stretch, invert, maxDim, pct, label) => {
+      scanSetProgress(pct, label);
+      scanPassInfo = { start: pct, span: 16 };
+      await worker.setParameters({ tessedit_pageseg_mode: psm });
+      return (await worker.recognize(scanGrey(scanCanvas(img, maxDim, turns), stretch, invert))).data;
+    };
+    // 1. the photo as taken, reading scattered words the way they sit on a cover
+    const up = await pass(0, '11', true, false, 1600, 30, 'Reading the cover…');
+    let turns = 0, text = up.text;
+    let best = matchCoverText(text, 5);
+    // 2. upside down, in case the photo was taken that way; keep whichever reads better
+    if (!best.titles.length) {
+      const down = await pass(2, '11', true, false, 1600, 46, 'Trying the photo upside down…');
+      if (quality(down) > quality(up)) { turns = 2; text = down.text; }
+      best = matchCoverText(text, 5);
+    }
+    // 3. two more readings of the better way up, pooled together, for fancy fonts
+    const extras = [['3', false, false, 1600], ['11', false, true, 2000]];
+    for (let k = 0; k < extras.length && !best.titles.length; k++) {
+      const [psm, stretch, invert, maxDim] = extras[k];
+      const d = await pass(turns, psm, stretch, invert, maxDim, 62 + k * 16, 'Taking a closer look…');
+      text += '\n' + d.text;
+      best = matchCoverText(text, 5);
+    }
+    scanPassInfo = null;
+    if (best.titles.length) {
+      scanShow(best.titles.length === 1 ? 'Is this the book?' : 'Is it one of these?',
+        '<div class="scan-row scan-body">' + preview + '<div style="flex:1">Tap the match to see it in the guide.' +
+        scanBookList(best.titles) + '</div></div>' +
+        (best.authors.length && best.authors[0].books.length > 1 ? scanAuthorNote(best.authors) : '') + SCAN_AGAIN);
+      scanWire(best.titles, best.authors.length ? best.authors[0].display : '');
+      return;
+    }
+    if (best.authors.length) {
+      const e = best.authors[0];
+      const n = e.books.length;
+      const few = n <= 6;
+      scanShow('We spotted the author: ' + escapeHtml(e.display),
+        '<div class="scan-row scan-body">' + preview + '<div style="flex:1">' + escapeHtml(e.display) +
+        ' has ' + n + ' book' + (n === 1 ? '' : 's') + ' on the list. ' +
+        (few ? (n === 1 ? 'Is this yours? If not, your book isn’t on the list.' : 'Is yours one of these? If not, it isn’t on the list.') + scanBookList(e.books)
+             : 'Check whether yours is one of them.') +
+        '</div></div>' +
+        (few ? '' : '<div class="scan-actions"><button class="scan-again" id="scanAuthorAll">See all ' + n + '</button></div>') +
+        '<div class="scan-note">For a sure answer, photograph the barcode on the back.</div>' + SCAN_AGAIN);
+      scanWire(few ? e.books : [], e.display);
+      return;
+    }
+    scanShow('No match found', '<div class="scan-row scan-body">' + preview +
+      '<div>Either this book isn’t on the list, or the cover was too hard to read. For a sure answer, take a photo of the <strong>barcode on the back</strong>, or type the title.</div></div>' +
+      SCAN_AGAIN);
+  } catch (e) {
+    scanShow('Something went wrong', '<div class="scan-body">We couldn’t read that photo. Try taking it again.</div>' + SCAN_AGAIN);
+  }
+}
+// Authors on the list, by name from the barcode lookup ("Darren Shan")
+function scanAuthorsByName(names) {
+  if (!SCAN_AUTHORS) buildScanIndex();
+  const out = [];
+  for (const n of names) {
+    const w = scanNorm(n).split(' ').filter(Boolean);
+    if (w.length < 2) continue;
+    const list = SCAN_AUTHORS.get(scanFold(w[w.length - 1])) || [];
+    for (const e of list) if (e.first && e.first === w[0] && !out.includes(e)) out.push(e);
+  }
+  return out;
+}
+scanBtn.addEventListener('click', () => { scanFile.value = ''; scanFile.click(); });
+scanFile.addEventListener('change', () => { if (scanFile.files && scanFile.files[0]) runScan(scanFile.files[0]); });
 
 // === INIT ===
 doSearch();
